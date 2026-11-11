@@ -15,7 +15,7 @@ namespace AncientTree.Core
     }
 
     /// <summary>Things that can happen when a pawn lands / finishes moving (shared by VFX, audio, UI).</summary>
-    public enum BoardEventType { Treasure, Storm, Portal, Wisp, Relic, Bloom, Upgrade, Siege }
+    public enum BoardEventType { Treasure, Storm, Portal, Wisp, Relic, Bloom, Upgrade, Siege, Cartographer, Shielded, CatchUp, Crown }
 
     public enum TurnPhase
     {

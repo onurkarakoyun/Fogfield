@@ -97,7 +97,7 @@ namespace AncientTree.Board
         {
             var mode = AncientTree.Core.MatchConfig.Current.Mode;
             if (mode == AncientTree.Core.GameMode.FogHunt) return 0; // score = relics, picked up on the board
-            if (mode == AncientTree.Core.GameMode.KingOfTree) return InTreeZone(playerIndex) ? 1 : 0; // a crown per round
+            if (mode == AncientTree.Core.GameMode.KingOfTree) return TurnManager.Instance != null && TurnManager.Instance.HasCrownThisRound(playerIndex) ? 1 : 0; // crown: moved onto the tree this round
 
             int total = 0;
             if (_playerSettlements.TryGetValue(playerIndex, out var list) && list != null && list.Count > 0)

@@ -146,13 +146,17 @@ namespace AncientTree.UI
             switch (type)
             {
                 case BoardEventType.Treasure: Enqueue(L("EV_TREASURE", "Hazine! +{0}", amount), name, CuteTheme.Honey); break;
-                case BoardEventType.Storm:    Enqueue(L("EV_STORM", "Fırtına!"), name, new Color(0.45f, 0.42f, 0.66f)); break;
+                case BoardEventType.Storm:    Enqueue(amount > 0 ? L("EV_STORM_CONSOLE", "Fırtına! +{0} teselli", amount) : L("EV_STORM", "Fırtına!"), name, new Color(0.45f, 0.42f, 0.66f)); break;
                 case BoardEventType.Portal:   Enqueue(L("EV_PORTAL", "Portal!"), name, CuteTheme.Lilac); break;
                 case BoardEventType.Wisp:     Enqueue(L("EV_WISP", "Peri Işığı! +1 Adım"), name, CuteTheme.Sky); break;
                 case BoardEventType.Relic:    Enqueue(L("EV_RELIC", "Kalıntı! ({0}/3)", amount), name, new Color(0.45f, 0.85f, 1f)); break;
                 case BoardEventType.Bloom:    Enqueue(L("EV_BLOOM", "Kadim Ağaç Çiçeği! +{0}", amount), name, new Color(1f, 0.62f, 0.78f)); break;
                 case BoardEventType.Upgrade:  Enqueue(L("EV_UPGRADE", "Yerleşke Seviye {0}!", amount), name, CuteTheme.Mint); break;
                 case BoardEventType.Siege:    Enqueue(L("EV_SIEGE", "Kuşatma! +{0}", amount), name, CuteTheme.Berry); break;
+                case BoardEventType.Cartographer: Enqueue(L("EV_CARTOGRAPHER", "Haritacı! +{0}", amount), name, CuteTheme.Sky); break;
+                case BoardEventType.Shielded: Enqueue(L("EV_SHIELDED", "Korumalı yerleşke!"), name, CuteTheme.Mint); break;
+                case BoardEventType.CatchUp:  Enqueue(L("EV_CATCHUP", "Yetiş! +{0} Adım", amount), name, CuteTheme.Honey); break;
+                case BoardEventType.Crown:    Enqueue(L("EV_CROWN", "Taç kazandın!"), name, CuteTheme.Honey); break;
             }
         }
 

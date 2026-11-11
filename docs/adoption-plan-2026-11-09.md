@@ -29,7 +29,7 @@ story/design skill has nothing to trace work back to.
 creative-director + game-designer mark the design gaps (onboarding, mode rules, balance numbers,
 bot difficulty).
 **Time**: 1 session
-- [ ] `design/game-brief.md` written (core loop, modes, MVP, build order)
+- [x] `design/game-brief.md` written (core loop, modes, MVP, build order) — 2026-11-09
 
 ---
 
@@ -52,8 +52,8 @@ test assembly cannot reference.
 critical bugs (DOTween recycling, first-turn start, End-Turn soft-lock). `/test-setup` scaffolds
 the runner.
 **Time**: 1 session
-- [ ] Runtime/Editor asmdefs compile
-- [ ] EditMode tests run via `commands.test` with `testcasecount > 0`
+- [x] Runtime/Editor asmdefs compile
+- [x] EditMode tests run (13 tests, all pass — 2026-11-09)
 
 ---
 

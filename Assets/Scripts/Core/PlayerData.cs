@@ -39,6 +39,9 @@ namespace AncientTree.Core
         public List<Vector2Int> SettlementCoordinates = new List<Vector2Int>();
         public int TotalScore;
         public int RoundYield;
+
+        /// <summary>Fog tiles this player has revealed by walking onto them (Cartographer title).</summary>
+        public int TilesRevealed;
         public bool IsBot;
 
         public static int MaxSettlements => AncientTree.Core.MatchConfig.Current.MaxSettlements;
