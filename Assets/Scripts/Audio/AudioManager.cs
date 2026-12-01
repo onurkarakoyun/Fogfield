@@ -226,14 +226,12 @@ namespace AncientTree.Audio
                 case BoardEventType.Wisp:     Play(Sfx.Flip, 1.3f); break;
                 case BoardEventType.Storm:    PlayMountainBonk(); break;
                 case BoardEventType.Portal:   Play(Sfx.Relocate, amount == 0 ? 1.2f : 0.9f); break;
-                case BoardEventType.Relic:    Play(Sfx.Round, 1.15f); DuckMusic(-8f, 0.8f); break;
                 case BoardEventType.Bloom:    Play(Sfx.Round); DuckMusic(-8f, 0.8f); break;
                 case BoardEventType.Upgrade:  Play(Sfx.Build, 1.1f); break;
                 case BoardEventType.Siege:    Play(Sfx.Mountain, 1.25f); Play(Sfx.Score, 0.8f); break;
                 case BoardEventType.Cartographer: Play(Sfx.Round, 1.3f); break;
                 case BoardEventType.Shielded: Play(Sfx.Mountain, 1.5f); break;
                 case BoardEventType.CatchUp:  Play(Sfx.Flip, 1.1f); break;
-                case BoardEventType.Crown:    Play(Sfx.Round, 1.2f); DuckMusic(-5f, 0.5f); break;
             }
         }
 

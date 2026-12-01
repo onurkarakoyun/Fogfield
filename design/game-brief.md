@@ -22,48 +22,45 @@ verified-by: onurkarakoyun (intent answers 2026-11-09)
 
 ## Core loop
 - Roll a d4 → walk the pawn 1–4 orthogonal steps across the 11×11 fogged board, revealing tiles (mountains block).
-- Revealed tiles may hide a surprise (Treasure +3, Wisp +1 move, Storm ends movement, Portal teleport; Relics in Fog Hunt); every 3rd round the centre Ancient Tree blooms (+5 to the first to land).
+- Revealed tiles may hide a surprise (Treasure +5, Wisp +1 move, Storm ends movement +1, Portal teleport); every 3rd round the centre Ancient Tree blooms (+5 to the first to land).
 - Settle a revealed tile (Barren 1 · Fertile 2 · Lush 3 · Ore 4 · Ruins 5). Ending on your own settlement upgrades it (max L4, yield = value + level − 1); ending on a rival's besieges it (steal its yield, downgrade 1).
 - Round end: every player banks their settlement yield → reach the target to win.
 
 ## Player goal & fail state
-- Classic: first to **50** at round end (ties → higher yield). Quick: 30, max 3 settlements. Fog Hunt: 3 of 5 relics. King of the Tree: 5 crowns (one per round standing on the centre). Daily: solo, date-seeded map, reach 30 in the fewest rounds.
+- **Classic is the only mode** (author decision 2026-12-02): first to **50** at round end (ties → higher yield), max 5 settlements.
 - A session feels complete in **15–20 minutes** for 2–4 family/friends players (humans or bots); there is no elimination.
 
 ## MVP — what must exist to be the game
 1. Fogged board, d4 move, reveal, settle, upgrade/siege, round-end income, win check. *(built)*
 2. Fog surprises + Tree bloom with a distinct reveal moment each. *(logic built; reveal feel partial)*
-3. Five modes above. *(built; Daily record not saved)*
-4. Bots that play every mode, with Easy / Normal / Hard per seat. *(one level built)*
+3. Classic mode only. *(built — Quick, Fog Hunt, King of the Tree and Daily removed 2026-12-02)*
+4. Bots with Easy / Normal / Hard per seat. *(one level built)*
 5. Guided first match (~2 min: roll & move → reveal → settle). *(missing)*
 6. LAN and internet online for 2–4 players. *(LAN built; relay behind `UNITY_SERVICES_RELAY`, untested)*
-7. Daily local record: best rounds + streak. *(missing)*
 
 ## Out of scope — not building this
+- **Other game modes** (Quick, Fog Hunt, King of the Tree, Daily) — removed 2026-12-02; Classic only.
 - **Mobile release** this version (PC Windows only; touch-friendly UI rules still apply so mobile stays possible later).
 - Minigames, meta-progression, unlocks, cosmetics shop.
 
 ## Build order
 1. ~~Balance pass so the fog drives the score~~ — done 2026-11-10 (see Balance decisions); Classic sim: 7 rounds.
 2. Bot difficulty tiers + guided first match.
-3. Daily record + streak (local save).
-4. Replace `ubisoft.fbx` (licence unproven) with an original Ancient Tree; art bible + textured models.
-5. Reveal moments: per-surprise VFX/SFX, Tree reacts and blooms on stage.
-6. Online (two-client LAN, then relay) regression; polish and performance.
+3. Replace `ubisoft.fbx` (licence unproven) with an original Ancient Tree; art bible + textured models.
+4. Reveal moments: per-surprise VFX/SFX, Tree reacts and blooms on stage.
+5. Online (two-client LAN, then relay) regression; polish and performance.
 
 ## Balance decisions — confirmed by the author 2026-11-09, implemented 2026-11-10
 All values live in `MatchConfig` (data-driven); tests in `Assets/Tests/EditMode/BalanceRulesTests.cs`.
-- **Exploration changes the scoring model:** Treasure +5 (was +3); **Cartographer** title +5 to the player with the most fog revealed (min 5 reveals, holder keeps ties, moves with its points). Settlement modes only.
+- **Exploration changes the scoring model:** Treasure +5 (was +3); **Cartographer** title +5 to the player with the most fog revealed (min 5 reveals, holder keeps ties, moves with its points).
 - **Richer tiles:** Barren/Fertile/Lush 40/38/22 % (was 50.5/36/13.5), glimmer 7 → 10 (already ≥5 steps from the centre spawn).
 - **Classic target stays 50** (author's call; the 4-bot sim finished in 7 rounds, scores 55–60).
 - **Siege:** steal capped at 3; the settlement still drops a level and is protected the rest of that round plus 1 round.
-- **Storm:** still ends movement, +1 consolation point (settlement modes).
-- **King of the Tree:** a crown only for a move that ends on the centre after starting elsewhere (no camping). 4-bot sim: 14 rounds, crowns 5/5/4/1.
+- **Storm:** still ends movement, +1 consolation point.
 - **Catch-up:** the player strictly in last place (someone ahead) moves +1 after the roll.
 - Not adopted: Classic target 40, victim consolation on siege, reroll token, Storm push-back.
 
 ## Open questions — INTENT UNKNOWN
-- King of the Tree now runs ~14 rounds at 4 players — lower the crown target (5 → 4)?
 - Bots revealed only 6–8 tiles each in a 7-round Classic match: bots still under-explore relative to the "fog is the heart" pillar.
 
 ---

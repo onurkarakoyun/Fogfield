@@ -54,15 +54,6 @@ namespace AncientTree.Tests
         }
 
         [Test]
-        public void Crown_RequiresMovingOntoTheTree()
-        {
-            var c = MapGenerator.CenterCoords;
-            Assert.IsTrue(TurnManager.IsCrownEarned(c + Vector2Int.right, c, c));
-            Assert.IsFalse(TurnManager.IsCrownEarned(c, c, c));                          // camping
-            Assert.IsFalse(TurnManager.IsCrownEarned(c, c + Vector2Int.up, c));
-        }
-
-        [Test]
         public void Cartographer_NeedsMinimumAndStrictLead()
         {
             Assert.AreEqual(-1, TurnManager.CartographerLeader(new List<int> { 4, 3 }, -1, 5));

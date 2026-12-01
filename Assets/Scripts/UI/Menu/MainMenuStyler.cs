@@ -334,8 +334,7 @@ namespace AncientTree.UI.Menu
             AddCard(p, new Vector2(0f, 12f), new Vector2(640f, 470f));
 
             var header = p.Find("SelectHeader");
-            if (header != null) header.gameObject.SetActive(false); // the mode selector takes its place
-            BuildModeSelector(p);
+            if (header != null) Place(header, new Vector2(0f, 200f), new Vector2(560f, 52f));
 
             Restyle(p.Find("Player2Btn"), new Vector2(-152f, 132f), new Vector2(140f, 50f), CuteTheme.PlumSoft, 20f);
             Restyle(p.Find("Player3Btn"), new Vector2(0f, 132f), new Vector2(140f, 50f), CuteTheme.PlumSoft, 20f);
@@ -351,76 +350,6 @@ namespace AncientTree.UI.Menu
             Restyle(p.Find("StartGameButton"), new Vector2(-116f, -112f), new Vector2(220f, 64f), CuteTheme.Mint, 24f);
             Restyle(p.Find("MatchSettingsOpenBtn"), new Vector2(116f, -112f), new Vector2(220f, 64f), CuteTheme.Lilac, 20f);
             Restyle(p.Find("PlayerSelectBackButton"), new Vector2(0f, -186f), new Vector2(220f, 48f), CuteTheme.PlumSoft, 20f);
-        }
-
-        // ------------------------------------------------------------------ game mode selector
-
-        private static readonly GameMode[] Modes = { GameMode.Classic, GameMode.Quick, GameMode.FogHunt, GameMode.KingOfTree, GameMode.Daily };
-        private static readonly string[] ModeKeys = { "MODE_CLASSIC", "MODE_QUICK", "MODE_FOGHUNT", "MODE_KING", "MODE_DAILY" };
-        private TextMeshProUGUI _modeTitle, _modeDesc;
-
-        private void BuildModeSelector(Transform panel)
-        {
-            var row = NewRect("ModeSelector", panel);
-            row.anchoredPosition = new Vector2(0f, 214f);
-            row.sizeDelta = new Vector2(560f, 56f);
-
-            MakeArrow(row, "ModePrev", "<", new Vector2(-250f, 0f), -1);
-            MakeArrow(row, "ModeNext", ">", new Vector2(250f, 0f), +1);
-
-            _modeTitle = NewRect("ModeTitle", row).gameObject.AddComponent<TextMeshProUGUI>();
-            _modeTitle.rectTransform.sizeDelta = new Vector2(420f, 52f);
-            _modeTitle.fontSize = 30f;
-            _modeTitle.fontStyle = FontStyles.Bold;
-            _modeTitle.alignment = TextAlignmentOptions.Center;
-            _modeTitle.color = CuteTheme.Honey;
-            _modeTitle.raycastTarget = false;
-
-            _modeDesc = NewRect("ModeDesc", panel).gameObject.AddComponent<TextMeshProUGUI>();
-            _modeDesc.rectTransform.anchoredPosition = new Vector2(0f, 178f);
-            _modeDesc.rectTransform.sizeDelta = new Vector2(560f, 30f);
-            _modeDesc.fontSize = 17f;
-            _modeDesc.alignment = TextAlignmentOptions.Center;
-            _modeDesc.color = CuteTheme.Cream;
-            _modeDesc.raycastTarget = false;
-
-            GameEvents.OnLanguageChanged += _ => RefreshMode();
-            RefreshMode();
-        }
-
-        private void MakeArrow(Transform parent, string name, string label, Vector2 pos, int dir)
-        {
-            var go = NewRect(name, parent).gameObject;
-            ((RectTransform)go.transform).anchoredPosition = pos;
-            ((RectTransform)go.transform).sizeDelta = new Vector2(56f, 52f);
-            var img = go.AddComponent<Image>();
-            img.color = CuteTheme.PlumSoft;
-            var btn = go.AddComponent<Button>();
-            var txt = NewRect("Text", go.transform).gameObject.AddComponent<TextMeshProUGUI>();
-            txt.rectTransform.anchorMin = Vector2.zero; txt.rectTransform.anchorMax = Vector2.one; txt.rectTransform.sizeDelta = Vector2.zero;
-            txt.text = label;
-            txt.fontSize = 30f;
-            txt.alignment = TextAlignmentOptions.Center;
-            txt.color = Color.white;
-            btn.onClick.AddListener(() =>
-            {
-                Audio.AudioManager.Instance?.PlayClick();
-                int i = System.Array.IndexOf(Modes, MatchConfig.Current.Mode);
-                i = (i + dir + Modes.Length) % Modes.Length;
-                MatchConfig.Current.SetMode(Modes[i]);
-                RefreshMode();
-                if (_modeTitle != null) _modeTitle.transform.DOPunchScale(Vector3.one * 0.12f, 0.25f, 6, 0.6f).SetUpdate(true);
-            });
-        }
-
-        private void RefreshMode()
-        {
-            if (_modeTitle == null) return;
-            var loc = Settings.LocalizationManager.Instance;
-            int i = Mathf.Max(0, System.Array.IndexOf(Modes, MatchConfig.Current.Mode));
-            string name = loc != null ? loc.Get(ModeKeys[i]) : Modes[i].ToString();
-            _modeTitle.text = loc != null ? loc.Get("MODE_LABEL", name) : name;
-            _modeDesc.text = loc != null ? loc.Get(ModeKeys[i] + "_DESC") : "";
         }
 
         private void BuildFooter()

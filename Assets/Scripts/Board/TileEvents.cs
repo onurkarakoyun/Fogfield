@@ -13,8 +13,6 @@ namespace AncientTree.Board
         private static readonly Dictionary<Vector2Int, BoardEventType> _events = new Dictionary<Vector2Int, BoardEventType>();
         private static readonly Dictionary<Vector2Int, Vector2Int> _portalTargets = new Dictionary<Vector2Int, Vector2Int>();
 
-        public const int RelicCount = 5;
-
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static void Hook()
         {
@@ -44,8 +42,6 @@ namespace AncientTree.Board
             for (int i = free.Count - 1; i > 0; i--) { int j = rng.Next(i + 1); (free[i], free[j]) = (free[j], free[i]); }
 
             int k = 0;
-            if (MatchConfig.Current.Mode == GameMode.FogHunt)
-                for (int r = 0; r < RelicCount && k < free.Count; r++) _events[free[k++]] = BoardEventType.Relic;
 
             void Put(BoardEventType type, int count)
             {
@@ -76,7 +72,5 @@ namespace AncientTree.Board
             return true;
         }
 
-        /// <summary>For bots: is there still something hidden here? (They "sense" relics in Fog Hunt.)</summary>
-        public static bool HasRelic(Vector2Int coords) => _events.TryGetValue(coords, out var t) && t == BoardEventType.Relic;
     }
 }

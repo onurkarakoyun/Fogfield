@@ -267,12 +267,6 @@ namespace AncientTree.Feel
                         Emit(_dots, p + off + Vector3.up * 0.8f, new Vector3(-off.z, 2.5f, off.x), 0.45f, 0.9f, Violet);
                     }
                     break;
-                case BoardEventType.Relic:
-                    Ring(p + Vector3.up * 0.75f, Aqua, 9f);
-                    Sparkles(p + Vector3.up * 1.5f, 24, Aqua);
-                    RiseModel("SM_Relic", p + Vector3.up * 0.6f);
-                    Popup(p + Vector3.up * 3f, amount + "/3", Aqua);
-                    break;
                 case BoardEventType.Bloom:
                     Ring(p + Vector3.up * 0.75f, Petal, 12f);
                     StartCoroutine(Petals(p, 2.5f, 6f));

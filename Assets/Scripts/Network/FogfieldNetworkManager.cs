@@ -988,7 +988,8 @@ namespace AncientTree.Network
             botMask = CompactSlotsForMatch();
 
             int seed = UnityEngine.Random.Range(10000, 999999);
-            var seedData = new NetworkMatchSeedData(seed, CurrentRoom.TargetScore, 24, 7, totalOccupied, botMask);
+            var preset = MatchConfig.Preset_Standard();
+            var seedData = new NetworkMatchSeedData(seed, CurrentRoom.TargetScore, preset.MountainCount, preset.GlimmerCount, totalOccupied, botMask);
 
             // Authoritative broadcast to all connected clients (including host)
             if (_networkManager != null && _networkManager.ServerManager != null)
@@ -997,9 +998,8 @@ namespace AncientTree.Network
                 {
                     Seed = seed,
                     TargetScore = CurrentRoom.TargetScore,
-                    Mode = (int)(MatchConfig.Current.Mode == GameMode.Daily ? GameMode.Classic : MatchConfig.Current.Mode),
-                    MountainCount = 24,
-                    GlimmerCount = 7,
+                    MountainCount = preset.MountainCount,
+                    GlimmerCount = preset.GlimmerCount,
                     PlayerCount = totalOccupied,
                     BotMask = botMask
                 }, true); // true = include host/local client
@@ -1061,7 +1061,6 @@ namespace AncientTree.Network
                 var cfg = MatchConfig.Current;
                 if (cfg != null)
                 {
-                    cfg.SetMode((GameMode)b.Mode); // before GenerateMap: relic placement depends on it
                     cfg.TargetScore = b.TargetScore;
                     cfg.MountainCount = b.MountainCount;
                     cfg.GlimmerCount = b.GlimmerCount;
