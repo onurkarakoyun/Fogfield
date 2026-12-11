@@ -5,7 +5,7 @@ Each agent owns a specific domain, enforcing separation of concerns and quality.
 
 ## Technology Stack
 
-- **Engine**: Unity 6000.3.13f1 (Unity 6.3 LTS, URP 17.3)
+- **Engine**: Unity 6000.3.2f1 (Unity 6.3 LTS, URP 17.3)
 - **Language**: C#
 - **Version Control**: Git with trunk-based development
 - **Build System**: Unity Build Pipeline

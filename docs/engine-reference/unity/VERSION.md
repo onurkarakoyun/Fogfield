@@ -3,7 +3,7 @@
 | Field | Value |
 |-------|-------|
 | **Engine Version** | Unity 6.3 LTS |
-| **Installed at pin time** | 6000.3.13f1 at `C:/Program Files/Unity/Hub/Editor/6000.3.13f1/` (matches the project, probed 2026-11-09) |
+| **Installed at pin time** | 6000.3.2f1 at `C:/Program Files/Unity/Hub/Editor/6000.3.2f1/` (matches the project, probed 2026-11-09) |
 | **Release Date** | December 2025 |
 | **Latest editor on the pinned line** | 6000.3.26f1 (Oct 8, 2026) |
 | **Project Pinned** | 2026-02-13 |
