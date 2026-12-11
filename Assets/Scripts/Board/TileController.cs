@@ -32,6 +32,36 @@ namespace AncientTree.Board
         public bool HasSettlement { get; private set; } = false;
         public int SettlementOwnerIndex { get; private set; } = -1;
 
+        /// <summary>1 = tent … 4 = tower. Each level above 1 adds +1 income. 0 = no settlement.</summary>
+        public int SettlementLevel { get; private set; }
+        public const int MaxSettlementLevel = 4;
+
+        /// <summary>Income this settlement pays per round.</summary>
+        public int SettlementYield => HasSettlement ? PointValue + Mathf.Max(0, SettlementLevel - 1) : 0;
+
+        public bool UpgradeSettlement()
+        {
+            if (!HasSettlement || SettlementLevel >= MaxSettlementLevel) return false;
+            SettlementLevel++;
+            return true;
+        }
+
+        /// <summary>Siege knocks a settlement down one level (never below 1).</summary>
+        public void DowngradeSettlement() { if (HasSettlement && SettlementLevel > 1) SettlementLevel--; }
+
+        /// <summary>Round in which this settlement was last besieged (-100 = never).</summary>
+        public int LastSiegedRound { get; private set; } = -100;
+
+        /// <summary>Records a siege so the settlement is protected for a while.</summary>
+        public void MarkSieged(int round) { LastSiegedRound = round; }
+
+        /// <summary>
+        /// True while a recent siege still protects this settlement: the rest of the round it was hit plus
+        /// <paramref name="immunityRounds"/> more rounds.
+        /// </summary>
+        public bool IsSiegeProtected(int currentRound, int immunityRounds) =>
+            HasSettlement && currentRound <= LastSiegedRound + immunityRounds;
+
         private Vector3 _basePosition;
         private Tween _flipTween;
         private Tween _glimmerTween;
@@ -51,6 +81,8 @@ namespace AncientTree.Board
             _basePosition = transform.position;
 
             HasSettlement = false;
+            SettlementLevel = 0;
+            LastSiegedRound = -100;
             SettlementOwnerIndex = -1;
             if (_settlementRoot != null) _settlementRoot.SetActive(false);
             if (_highlightObject != null) _highlightObject.SetActive(false);
@@ -301,6 +333,8 @@ namespace AncientTree.Board
         public void PlaceSettlement(int playerIndex, Color playerColor)
         {
             HasSettlement = true;
+            SettlementLevel = 1;
+            LastSiegedRound = -100;
             SettlementOwnerIndex = playerIndex;
 
             // Strict player color mapping to prevent white borders or washed out tints:
@@ -372,6 +406,8 @@ namespace AncientTree.Board
             if (!HasSettlement) return;
 
             HasSettlement = false;
+            SettlementLevel = 0;
+            LastSiegedRound = -100;
             SettlementOwnerIndex = -1;
 
             _territoryTween?.Kill();

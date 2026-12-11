@@ -87,7 +87,9 @@ namespace AncientTree.Core
             SetGameState(GameState.Gameplay); // must precede the first StartTurn (see routine above)
 
             if (_turnManager != null)
+            {
                 _turnManager.InitializeGame(playerCount, botFlags);
+            }
         }
 
         public void ReturnToMainMenu()

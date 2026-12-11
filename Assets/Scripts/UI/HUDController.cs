@@ -728,8 +728,8 @@ namespace AncientTree.UI
 
             if (_settlementCounterText != null)
             {
-                string format = LocalizationManager.Instance?.Get("SETTLEMENT_COUNTER") ?? "Yerleşkeler: {0}/5";
-                _settlementCounterText.text = string.Format(format, count);
+                string format = LocalizationManager.Instance?.Get("SETTLEMENT_COUNTER") ?? "Yerleşkeler: {0}/{1}";
+                _settlementCounterText.text = string.Format(format, count, PlayerData.MaxSettlements);
             }
         }
 

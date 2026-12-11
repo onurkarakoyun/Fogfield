@@ -21,6 +21,33 @@ namespace AncientTree.Board
         private int _currentRound = 1;
         private int _remainingMovementPoints = 0;
         private int _lastDiceRoll = 0;
+        private int _cartographerIndex = -1;
+
+        /// <summary>Player index holding the Cartographer title, or -1.</summary>
+        public int CartographerIndex => _cartographerIndex;
+
+        /// <summary>Extra movement for a player in last place; 0 when scores are all equal or the player is not last.</summary>
+        public static int CatchUpBonus(int myScore, IList<int> allScores, int bonus)
+        {
+            if (bonus <= 0 || allScores == null) return 0;
+            bool someoneAhead = false;
+            foreach (var sc in allScores) { if (sc < myScore) return 0; if (sc > myScore) someoneAhead = true; }
+            return someoneAhead ? bonus : 0;
+        }
+
+        /// <summary>Points a siege steals: the settlement's yield, capped, never more than the victim has.</summary>
+        public static int SiegeSteal(int settlementYield, int victimScore, int cap) =>
+            Mathf.Max(0, Mathf.Min(settlementYield, Mathf.Min(victimScore, cap)));
+
+        /// <summary>Cartographer title holder: strict leader in reveals (the holder keeps ties); -1 if nobody qualifies.</summary>
+        public static int CartographerLeader(IList<int> reveals, int holder, int minReveals)
+        {
+            int best = holder;
+            int bestCount = holder >= 0 && holder < reveals.Count ? reveals[holder] : int.MinValue;
+            for (int i = 0; i < reveals.Count; i++)
+                if (reveals[i] >= minReveals && reveals[i] > bestCount) { best = i; bestCount = reveals[i]; }
+            return best;
+        }
         private TurnPhase _currentPhase = TurnPhase.WaitingForRoll;
         private bool _isActionLocked = false;
         private bool _isRelocating = false;
@@ -69,7 +96,8 @@ namespace AncientTree.Board
 
         public void InitializeGame(List<PlayerSlotConfig> activeSlots)
         {
-            if (activeSlots == null || activeSlots.Count < 2)
+            const int minPlayers = 2;
+            if (activeSlots == null || activeSlots.Count < minPlayers)
             {
                 activeSlots = new List<PlayerSlotConfig>
                 {
@@ -81,6 +109,7 @@ namespace AncientTree.Board
             _playerCount = activeSlots.Count;
             _activePlayerIndex = 0;
             _currentRound = 1;
+            _cartographerIndex = -1;
             _remainingMovementPoints = 0;
             _lastDiceRoll = 0;
             _isActionLocked = false;
@@ -184,6 +213,7 @@ namespace AncientTree.Board
             _playerCount = 0;
             _activePlayerIndex = 0;
             _currentRound = 1;
+            _cartographerIndex = -1;
             _isActionLocked = false;
             _isRelocating = false;
             _currentPhase = TurnPhase.WaitingForRoll;
@@ -334,7 +364,13 @@ namespace AncientTree.Board
             if (_currentPhase != TurnPhase.Rolling) return;
 
             _lastDiceRoll = rolledValue;
-            _remainingMovementPoints = rolledValue;
+            var scores = new List<int>();
+            foreach (var pl in _players) if (pl != null) scores.Add(pl.TotalScore);
+            var me = ActivePlayer;
+            int catchUp = me != null ? CatchUpBonus(me.TotalScore, scores, MatchConfig.Current.CatchUpMoveBonus) : 0;
+            _remainingMovementPoints = rolledValue + catchUp;
+            if (catchUp > 0 && ActivePawn != null)
+                GameEvents.TriggerBoardEvent(_activePlayerIndex, ActivePawn.CurrentCoords, BoardEventType.CatchUp, catchUp);
 
             GameEvents.TriggerDiceRolled(_lastDiceRoll);
             GameEvents.TriggerMovementPointsChanged(_remainingMovementPoints);
@@ -441,7 +477,7 @@ namespace AncientTree.Board
                         {
                             player.CurrentCoordinates = to;
                             GameEvents.TriggerPawnMoved(playerIndex, from, to);
-                            FinishNetworkStep(newRemainingSteps, playerIndex);
+                            FinishNetworkStep(ApplyLandingRules(playerIndex, to, wasFogged, newRemainingSteps), playerIndex);
                         });
                     }
                 });
@@ -452,7 +488,7 @@ namespace AncientTree.Board
                 {
                     player.CurrentCoordinates = to;
                     GameEvents.TriggerPawnMoved(playerIndex, from, to);
-                    FinishNetworkStep(newRemainingSteps, playerIndex);
+                    FinishNetworkStep(ApplyLandingRules(playerIndex, to, false, newRemainingSteps), playerIndex);
                 });
             }
         }
@@ -466,6 +502,7 @@ namespace AncientTree.Board
             if (_remainingMovementPoints <= 0 || !HasReachableNeighbors())
             {
                 _currentPhase = TurnPhase.ActionSelection;
+                ApplyMovementEndRules(_activePlayerIndex);
                 GameEvents.TriggerTurnPhaseChanged(_currentPhase);
                 ClearAllTileHighlights();
             }
@@ -540,6 +577,7 @@ namespace AncientTree.Board
                         {
                             ActivePlayer.CurrentCoordinates = target;
                             GameEvents.TriggerPawnMoved(_activePlayerIndex, current, target);
+                            _remainingMovementPoints = ApplyLandingRules(_activePlayerIndex, target, true, _remainingMovementPoints - 1) + 1;
                             DeductMovementPoint();
                         });
                     }
@@ -552,8 +590,127 @@ namespace AncientTree.Board
                 {
                     ActivePlayer.CurrentCoordinates = target;
                     GameEvents.TriggerPawnMoved(_activePlayerIndex, current, target);
+                    _remainingMovementPoints = ApplyLandingRules(_activePlayerIndex, target, false, _remainingMovementPoints - 1) + 1;
                     DeductMovementPoint();
                 });
+            }
+        }
+
+        // ------------------------------------------------------------------ board rules
+        // Fog events, Ancient Tree bloom, settlement upgrade and siege. Everything here only reads state that is
+        // identical on every peer, so online matches stay in sync without extra messages.
+
+        private int _bloomClaimedRound = -1;
+
+        /// <summary>Every 3rd round the Ancient Tree blooms: the first pawn to land on it gets +5.</summary>
+        public bool BloomAvailable => _currentRound % 3 == 0 && _bloomClaimedRound != _currentRound;
+
+        private void AddScore(PlayerData player, int amount)
+        {
+            if (player == null || amount == 0) return;
+            player.TotalScore = Mathf.Max(0, player.TotalScore + amount);
+            GameEvents.TriggerPlayerScoreUpdated(player.PlayerIndex, player.TotalScore);
+        }
+
+        /// <summary>Runs when a pawn lands on a tile. Returns the (possibly changed) movement left after this step.</summary>
+        private int ApplyLandingRules(int playerIndex, Vector2Int coords, bool wasFogged, int mpAfter)
+        {
+            var player = GetPlayer(playerIndex);
+            var pawn = GetPawn(playerIndex);
+            if (player == null || pawn == null || _mapGenerator == null) return mpAfter;
+
+            if (wasFogged)
+            {
+                player.TilesRevealed++;
+                UpdateCartographer(coords);
+            }
+
+            if (wasFogged && TileEvents.TryConsume(coords, out var ev, out var portalTo))
+            {
+                int amount = 0;
+                switch (ev)
+                {
+                    case BoardEventType.Treasure: amount = MatchConfig.Current.TreasurePoints; AddScore(player, amount); break;
+                    case BoardEventType.Wisp: amount = 1; mpAfter += 1; break;
+                    case BoardEventType.Storm: mpAfter = 0; amount = MatchConfig.Current.StormConsolationPoints; AddScore(player, amount); break;
+                    case BoardEventType.Portal:
+                        var dest = _mapGenerator.GetTile(portalTo);
+                        if (dest != null && dest.Type != TileType.Mountain && !IsTileOccupiedByOtherPawn(portalTo, playerIndex))
+                        {
+                            GameEvents.TriggerBoardEvent(playerIndex, coords, BoardEventType.Portal, 0); // entry swirl
+                            if (!dest.IsRevealed) dest.RevealTile(immediate: true);
+                            Vector3 stand = dest.GetPawnStandPosition();
+                            if (portalTo == MapGenerator.CenterCoords) stand += GetPawnCenterOffset(playerIndex, _playerCount);
+                            pawn.TeleportTo(portalTo, stand);
+                            player.CurrentCoordinates = portalTo;
+                            coords = portalTo;
+                            amount = 1; // exit
+                        }
+                        break;
+                }
+                GameEvents.TriggerBoardEvent(playerIndex, coords, ev, amount);
+            }
+
+            if (coords == MapGenerator.CenterCoords && BloomAvailable)
+            {
+                _bloomClaimedRound = _currentRound;
+                AddScore(player, 5);
+                GameEvents.TriggerBoardEvent(playerIndex, coords, BoardEventType.Bloom, 5);
+            }
+            return mpAfter;
+        }
+
+        /// <summary>Moves the Cartographer title (and its bonus points) to the player who revealed the most fog.</summary>
+        private void UpdateCartographer(Vector2Int coords)
+        {
+            var cfg = MatchConfig.Current;
+            if (_players.Count < 2 || cfg.CartographerBonus <= 0) return;
+            var reveals = new List<int>();
+            foreach (var pl in _players) reveals.Add(pl != null ? pl.TilesRevealed : 0);
+            int leader = CartographerLeader(reveals, _cartographerIndex, cfg.CartographerMinReveals);
+            if (leader == _cartographerIndex || leader < 0) return;
+            if (_cartographerIndex >= 0) AddScore(GetPlayer(_cartographerIndex), -cfg.CartographerBonus);
+            _cartographerIndex = leader;
+            AddScore(GetPlayer(leader), cfg.CartographerBonus);
+            GameEvents.TriggerBoardEvent(leader, coords, BoardEventType.Cartographer, cfg.CartographerBonus);
+        }
+
+        /// <summary>Movement finished: ending on your own settlement upgrades it, on a rival one besieges it.</summary>
+        private void ApplyMovementEndRules(int playerIndex)
+        {
+            if (SettlementManager.Instance == null) return;
+            var pawn = GetPawn(playerIndex);
+            var player = GetPlayer(playerIndex);
+            var tile = pawn != null && _mapGenerator != null ? _mapGenerator.GetTile(pawn.CurrentCoords) : null;
+            if (tile == null || player == null || !tile.HasSettlement) return;
+
+            if (tile.SettlementOwnerIndex == playerIndex)
+            {
+                if (!tile.UpgradeSettlement()) return;
+                player.RoundYield = SettlementManager.Instance.CalculatePlayerSettlementYield(playerIndex);
+                GameEvents.TriggerPlayerYieldUpdated(playerIndex, player.RoundYield);
+                GameEvents.TriggerBoardEvent(playerIndex, tile.GridCoords, BoardEventType.Upgrade, tile.SettlementLevel);
+            }
+            else
+            {
+                var cfg = MatchConfig.Current;
+                if (tile.IsSiegeProtected(_currentRound, cfg.SiegeImmunityRounds))
+                {
+                    GameEvents.TriggerBoardEvent(playerIndex, tile.GridCoords, BoardEventType.Shielded, 0);
+                    return;
+                }
+                var victim = GetPlayer(tile.SettlementOwnerIndex);
+                int steal = victim != null ? SiegeSteal(tile.SettlementYield, victim.TotalScore, cfg.SiegeStealCap) : 0;
+                AddScore(victim, -steal);
+                AddScore(player, steal);
+                tile.DowngradeSettlement();
+                tile.MarkSieged(_currentRound);
+                if (victim != null)
+                {
+                    victim.RoundYield = SettlementManager.Instance.CalculatePlayerSettlementYield(victim.PlayerIndex);
+                    GameEvents.TriggerPlayerYieldUpdated(victim.PlayerIndex, victim.RoundYield);
+                }
+                GameEvents.TriggerBoardEvent(playerIndex, tile.GridCoords, BoardEventType.Siege, steal);
             }
         }
 
@@ -598,6 +755,7 @@ namespace AncientTree.Board
             if (_remainingMovementPoints <= 0 || !HasReachableNeighbors())
             {
                 _currentPhase = TurnPhase.ActionSelection;
+                ApplyMovementEndRules(_activePlayerIndex);
                 GameEvents.TriggerTurnPhaseChanged(_currentPhase);
                 ClearAllTileHighlights();
             }
@@ -736,6 +894,17 @@ namespace AncientTree.Board
         /// Ends the current player's turn. Building a settlement is optional (player can pass).
         /// If all players in the round have finished, triggers round-end yield distribution and victory check.
         /// </summary>
+        /// <summary>
+        /// End Turn is refused only while the pawn shares a tile with another pawn AND can still legally step off it.
+        /// A pawn forced onto a shared tile with no legal step left must be allowed to end (soft-lock fix).
+        /// </summary>
+        public static bool IsEndTurnBlocked(bool onOtherPawn, TurnPhase phase, int remainingPoints,
+            System.Func<bool> hasReachableNeighbors)
+        {
+            return onOtherPawn && phase == TurnPhase.Moving && remainingPoints > 0 &&
+                   (hasReachableNeighbors == null || hasReachableNeighbors());
+        }
+
         public void EndTurn()
         {
             if (GameManager.Instance != null && GameManager.Instance.CurrentState != GameState.Gameplay) return;
@@ -747,8 +916,8 @@ namespace AncientTree.Board
             // back off a mountain onto a tile it was passing through, or running out of legal steps there. Blocking
             // End Turn in that case left the player with no moves and no way to finish the turn. Only block while
             // the player still has a legal move to get off the tile.
-            if (ActivePawn != null && IsTileOccupiedByOtherPawn(ActivePawn.CurrentCoords, _activePlayerIndex) &&
-                _currentPhase == TurnPhase.Moving && _remainingMovementPoints > 0 && HasReachableNeighbors())
+            if (ActivePawn != null && IsEndTurnBlocked(IsTileOccupiedByOtherPawn(ActivePawn.CurrentCoords, _activePlayerIndex),
+                    _currentPhase, _remainingMovementPoints, HasReachableNeighbors))
             {
                 return;
             }
@@ -1265,6 +1434,10 @@ namespace AncientTree.Board
                 }
             }
 
+            // Event goals feed the same utility scoring (weights pull with 1/(distance+1)).
+            bool lastStep = _remainingMovementPoints == 1;
+            if (BloomAvailable) targets.Add((MapGenerator.CenterCoords, 260f));
+
             TileController bestTile = null;
             float bestScore = float.MinValue;
 
@@ -1294,6 +1467,17 @@ namespace AncientTree.Board
                     {
                         score += 5f;
                     }
+                }
+
+                // Ending the move on a settlement: own = upgrade, rival = siege (steals its income)
+                if (lastStep && cand.HasSettlement)
+                {
+                    if (cand.SettlementOwnerIndex == _activePlayerIndex)
+                    {
+                        if (cand.SettlementLevel < TileController.MaxSettlementLevel) score += 90f;
+                    }
+                    else if (!cand.IsSiegeProtected(_currentRound, MatchConfig.Current.SiegeImmunityRounds))
+                        score += Mathf.Min(cand.SettlementYield, MatchConfig.Current.SiegeStealCap) * 30f;
                 }
 
                 // Global heuristic pull towards targets
