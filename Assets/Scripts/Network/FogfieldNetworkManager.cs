@@ -34,11 +34,26 @@ namespace AncientTree.Network
         private bool _isHostMode = false;
         private int _localPlayerSlotIndex = -1;
 
+        /// <summary>True on the machine that runs the server (listen host or dedicated server). Name kept from the listen-only version.</summary>
         public bool IsHost => _isHostMode || (_networkManager != null && _networkManager.IsServerStarted);
         public bool IsClient => _networkManager != null && _networkManager.IsClientStarted;
         public bool IsOnline => IsHost || IsClient;
         public int LocalClientId => _networkManager != null && _networkManager.ClientManager != null && _networkManager.ClientManager.Connection != null ? _networkManager.ClientManager.Connection.ClientId : -1;
-        public int LocalPlayerSlotIndex => IsHost ? 0 : _localPlayerSlotIndex;
+        /// <summary>Seat this machine plays. A dedicated server plays no seat (-1).</summary>
+        public int LocalPlayerSlotIndex => _isDedicated ? -1 : IsHost ? 0 : _localPlayerSlotIndex;
+
+        /// <summary>True when this process is a dedicated server: it runs the game but has no local player.</summary>
+        public bool IsDedicatedServer => _isDedicated;
+        private bool _isDedicated;
+
+        // A listen host owns seat 0; on a dedicated server every seat is for a remote client.
+        private int FirstGuestSlot => _isDedicated ? 0 : 1;
+
+        // Seats whose player dropped mid-match (a bot plays them). A player who joins late takes one back.
+        private readonly Dictionary<int, string> _reconnectSeats = new Dictionary<int, string>();
+
+        // Kept so a late joiner can rebuild the same board.
+        private ServerMatchStartBroadcast _lastMatch;
 
         public NetworkPlayerSlotInfo[] PlayerSlots { get; } = new NetworkPlayerSlotInfo[4];
 
@@ -86,8 +101,15 @@ namespace AncientTree.Network
             _discoveredRooms.Clear();
         }
 
+        // Latency: messages leave on the network tick, so a 30 Hz tick adds up to ~33 ms per direction on top of
+        // the real delay. 60 Hz halves that waiting; this is a turn-based game, so the extra bandwidth is tiny.
+        private const ushort NetworkTickRate = 60;
+
         private void Start()
         {
+            if (_networkManager != null && _networkManager.TimeManager != null &&
+                !_networkManager.IsServerStarted && !_networkManager.IsClientStarted)
+                _networkManager.TimeManager.SetTickRate(NetworkTickRate);
             RegisterFishNetEvents();
 
             _discovery = new LanRoomDiscovery();
@@ -254,9 +276,72 @@ namespace AncientTree.Network
             return new string(code);
         }
 
+        // --- Dedicated Server (no local player) ---
+        /// <summary>
+        /// Starts only the server side: no local client, no seat for this machine.
+        /// Players join with this machine's IP and <paramref name="port"/>; the match starts when the room is full.
+        /// </summary>
+        public bool StartDedicatedServer(ushort port, int maxPlayers, int targetScore)
+        {
+            if (_networkManager == null) _networkManager = InstanceFinder.NetworkManager;
+            if (_networkManager == null) return false;
+
+            ConfigureTugboat("127.0.0.1", port, asServer: true);
+            _leavingIntentionally = false;
+            if (!_networkManager.ServerManager.StartConnection()) return false;
+
+            _isHostMode = true;
+            _isDedicated = true;
+            _localPlayerSlotIndex = -1;
+            _reconnectSeats.Clear();
+
+            maxPlayers = Mathf.Clamp(maxPlayers, 2, 4);
+            CurrentRoom = new RoomInfo(Guid.NewGuid().ToString().Substring(0, 8), GenerateRoomCode(), "Dedicated Server",
+                GetLocalIPv4(), port, 0, maxPlayers, targetScore, false, "", 5, "Server");
+            ResetDedicatedSlots();
+            return true;
+        }
+
+        private void ResetDedicatedSlots()
+        {
+            for (int i = 0; i < 4; i++)
+                PlayerSlots[i] = new NetworkPlayerSlotInfo(i, i < CurrentRoom.MaxPlayers ? "Boş Koltuk" : "[KAPALI]", -1, false, false, isOccupied: false);
+            UpdateOccupiedPlayerCount();
+            OnPlayerSlotsChanged?.Invoke(PlayerSlots);
+        }
+
+        /// <summary>Dedicated server: everyone left, so drop the finished/abandoned match and wait for new players.</summary>
+        private void ResetDedicatedRoom()
+        {
+            Debug.Log("[Server] All players left. Resetting the room and waiting for new players.");
+            NetworkTurnManager.Instance?.SetOnlineMatchActive(false);
+            _reconnectSeats.Clear();
+            MapGenerator.Instance?.ClearExistingTiles();
+            TurnManager.Instance?.CleanupGame();
+            GameManager.Instance?.SetGameState(GameState.MainMenu);
+            ResetDedicatedSlots();
+        }
+
+        private static string GetLocalIPv4()
+        {
+            try
+            {
+                foreach (var ip in System.Net.Dns.GetHostEntry(System.Net.Dns.GetHostName()).AddressList)
+                    if (ip.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork) return ip.ToString();
+            }
+            catch { }
+            return "127.0.0.1";
+        }
+
         // --- Host (Create Room) ---
         public bool StartHostRoom(string roomName, int maxPlayers, int targetScore, bool isPasswordProtected = false, string password = "", ushort port = 0)
         {
+            if (NetArchitecture.IsDedicated)
+            {
+                // This version has no host: the game runs on a separate server program.
+                OnConnectionFailed?.Invoke("Bu sürümde host yok. Dedicated server'a IP:port ile bağlanın (ör. 192.168.1.20:7777).");
+                return false;
+            }
             if (_networkManager == null) _networkManager = InstanceFinder.NetworkManager;
             if (_networkManager == null)
             {
@@ -440,6 +525,8 @@ namespace AncientTree.Network
 
             _discoveredRooms.RemoveAll(r => r.RoomCode == CurrentRoom.RoomCode);
             _isHostMode = false;
+            _isDedicated = false;
+            _reconnectSeats.Clear();
             _localPlayerSlotIndex = -1;
             NetworkTurnManager.Instance?.SetOnlineMatchActive(false);
             ResetSlots();
@@ -682,7 +769,7 @@ namespace AncientTree.Network
         private int AssignFirstAvailableSlot(int clientId, string playerName)
         {
             // 1. Check if this client already has an assigned slot
-            for (int i = 1; i < CurrentRoom.MaxPlayers; i++)
+            for (int i = FirstGuestSlot; i < CurrentRoom.MaxPlayers; i++)
             {
                 if (PlayerSlots[i].ClientId == clientId)
                 {
@@ -697,12 +784,14 @@ namespace AncientTree.Network
             }
 
             // 2. Assign to first unoccupied, non-bot slot
-            for (int i = 1; i < CurrentRoom.MaxPlayers; i++)
+            for (int i = FirstGuestSlot; i < CurrentRoom.MaxPlayers; i++)
             {
                 if (!PlayerSlots[i].IsOccupied && !PlayerSlots[i].IsBot && PlayerSlots[i].ClientId == -1)
                 {
                     string pName = !string.IsNullOrEmpty(playerName) ? playerName : $"Misafir #{clientId}";
-                    PlayerSlots[i] = new NetworkPlayerSlotInfo(i, pName, clientId, false, false);
+                    // Dedicated: nobody sits at the server to press Ready, so a joined player is ready at once
+                    // and the match starts as soon as the room is full.
+                    PlayerSlots[i] = new NetworkPlayerSlotInfo(i, pName, clientId, _isDedicated, false);
                     return i;
                 }
             }
@@ -717,11 +806,9 @@ namespace AncientTree.Network
             {
                 if (!IsHost) return;
 
-                // Guard against Host connection sending join request
-                int hostClientId = (_networkManager != null && _networkManager.ClientManager != null && _networkManager.ClientManager.Connection != null)
-                    ? _networkManager.ClientManager.Connection.ClientId
-                    : 0;
-                if (conn.ClientId == hostClientId)
+                // Guard against Host connection sending join request (a dedicated server has no local client)
+                if (_networkManager != null && _networkManager.IsClientStarted && _networkManager.ClientManager.Connection != null &&
+                    conn.ClientId == _networkManager.ClientManager.Connection.ClientId)
                 {
                     return;
                 }
@@ -742,6 +829,13 @@ namespace AncientTree.Network
                         conn.Disconnect(false); // graceful: flush the reason message first
                         return;
                     }
+                }
+
+                // Match already running: the late joiner takes back a seat whose player dropped, and gets the full state.
+                if (IsMatchActive)
+                {
+                    HandleLateJoin(conn, msg.PlayerName);
+                    return;
                 }
 
                 int slot = AssignFirstAvailableSlot(conn.ClientId, msg.PlayerName);
@@ -781,18 +875,57 @@ namespace AncientTree.Network
             }
         }
 
+        /// <summary>
+        /// Server: a player connects while a match runs. They take the first seat whose player dropped
+        /// (a bot was playing it) and receive a full snapshot, so their screen shows the current game.
+        /// </summary>
+        private void HandleLateJoin(NetworkConnection conn, string playerName)
+        {
+            int seat = -1;
+            foreach (var kv in _reconnectSeats) { seat = kv.Key; break; }
+
+            if (seat < 0)
+            {
+                _networkManager.ServerManager.Broadcast(conn, new ServerJoinResultBroadcast
+                {
+                    Success = false,
+                    Message = "Maç devam ediyor ve boş koltuk yok.",
+                    AssignedSlotIndex = -1
+                }, false);
+                conn.Disconnect(false);
+                return;
+            }
+
+            string name = !string.IsNullOrEmpty(playerName) ? playerName : _reconnectSeats[seat];
+            _reconnectSeats.Remove(seat);
+            PlayerSlots[seat] = new NetworkPlayerSlotInfo(seat, name, conn.ClientId, true, false);
+
+            _networkManager.ServerManager.Broadcast(conn, new ServerJoinResultBroadcast
+            {
+                Success = true,
+                Message = "Devam eden maça katıldın.",
+                AssignedSlotIndex = seat
+            }, false);
+            BroadcastLobbyState();
+            OnPlayerSlotsChanged?.Invoke(PlayerSlots);
+
+            // Reliable + ordered: the snapshot arrives after the seat assignment above.
+            NetworkTurnManager.Instance?.HandlePlayerRejoined(seat, conn, _lastMatch);
+            Debug.Log($"[Network] Client {conn.ClientId} joined late and took seat {seat}.");
+        }
+
         // --- Server Receives ClientSlotChangeRequestBroadcast ---
         private void HandleClientSlotChangeRequestReceived(NetworkConnection conn, ClientSlotChangeRequestBroadcast msg, Channel channel)
         {
             try
             {
                 if (!IsHost) return;
-                // Disallow slot 0 (Host reserved) and invalid slot bounds
-                if (msg.TargetSlotIndex <= 0 || msg.TargetSlotIndex >= CurrentRoom.MaxPlayers) return;
+                // Disallow slot 0 (Host reserved, listen only) and invalid slot bounds
+                if (msg.TargetSlotIndex < FirstGuestSlot || msg.TargetSlotIndex >= CurrentRoom.MaxPlayers) return;
                 if (PlayerSlots[msg.TargetSlotIndex].IsOccupied || PlayerSlots[msg.TargetSlotIndex].IsBot) return; // Slot already taken!
 
                 int curSlot = -1;
-                for (int i = 1; i < 4; i++)
+                for (int i = FirstGuestSlot; i < 4; i++)
                 {
                     if (PlayerSlots[i].ClientId == conn.ClientId)
                     {
@@ -991,21 +1124,29 @@ namespace AncientTree.Network
             var preset = MatchConfig.Preset_Standard();
             var seedData = new NetworkMatchSeedData(seed, CurrentRoom.TargetScore, preset.MountainCount, preset.GlimmerCount, totalOccupied, botMask);
 
-            // Authoritative broadcast to all connected clients (including host)
+            _lastMatch = new ServerMatchStartBroadcast
+            {
+                Seed = seed,
+                TargetScore = CurrentRoom.TargetScore,
+                MountainCount = preset.MountainCount,
+                GlimmerCount = preset.GlimmerCount,
+                PlayerCount = totalOccupied,
+                BotMask = botMask
+            };
+            _reconnectSeats.Clear();
+
+            // Authoritative broadcast to all connected clients (a listen host receives it through its own local client)
             if (_networkManager != null && _networkManager.ServerManager != null)
             {
-                _networkManager.ServerManager.Broadcast(new ServerMatchStartBroadcast
-                {
-                    Seed = seed,
-                    TargetScore = CurrentRoom.TargetScore,
-                    MountainCount = preset.MountainCount,
-                    GlimmerCount = preset.GlimmerCount,
-                    PlayerCount = totalOccupied,
-                    BotMask = botMask
-                }, true); // true = include host/local client
+                _networkManager.ServerManager.Broadcast(_lastMatch, true);
             }
 
             OnMatchStartTriggered?.Invoke(seedData);
+
+            // A dedicated server has no local client to receive the broadcast, but it must run the same
+            // board to validate every request, so it applies the match start itself.
+            if (_networkManager != null && !_networkManager.IsClientStarted)
+                HandleServerMatchStartReceived(_lastMatch, Channel.Reliable);
         }
 
         private int CompactSlotsForMatch()
@@ -1047,6 +1188,9 @@ namespace AncientTree.Network
             OnPlayerSlotsChanged?.Invoke(PlayerSlots);
             return botMask;
         }
+
+        /// <summary>Builds the board and players for a match (used by a normal start and by a late join snapshot).</summary>
+        public void ApplyMatchStart(ServerMatchStartBroadcast b) => HandleServerMatchStartReceived(b, Channel.Reliable);
 
         private void HandleServerMatchStartReceived(ServerMatchStartBroadcast b, Channel channel)
         {
@@ -1131,15 +1275,16 @@ namespace AncientTree.Network
                 }
                 else if (args.ConnectionState == RemoteConnectionState.Stopped)
                 {
-                    for (int i = 1; i < 4; i++)
+                    for (int i = FirstGuestSlot; i < 4; i++)
                     {
                         if (PlayerSlots[i].ClientId != conn.ClientId || PlayerSlots[i].IsBot) continue;
 
                         if (IsMatchActive)
                         {
                             // BUGFIX: mid-match the seat must stay a player, or the match stalls on their turn.
-                            // A bot takes over (host simulates it).
+                            // A bot takes over (the server simulates it) until someone joins late and takes the seat back.
                             string name = PlayerSlots[i].PlayerName;
+                            _reconnectSeats[i] = name;
                             PlayerSlots[i] = new NetworkPlayerSlotInfo(i, name + " (Bot)", -2, true, false);
                             NetworkTurnManager.Instance?.HandlePlayerDisconnected(i);
                         }
@@ -1153,12 +1298,36 @@ namespace AncientTree.Network
                     BroadcastLobbyState();
                     OnPlayerSlotsChanged?.Invoke(PlayerSlots);
                     CheckCountdownTrigger();
+
+                    if (_isDedicated && !AnyHumanSeated() &&
+                        (IsMatchActive || GameManager.Instance?.CurrentState == GameState.GameOver))
+                        ResetDedicatedRoom();
                 }
             }
             catch (System.Exception ex)
             {
                 Debug.LogError($"[NetworkManager] HandleRemoteConnectionState error: {ex}");
             }
+        }
+
+        private bool AnyHumanSeated()
+        {
+            for (int i = 0; i < 4; i++)
+                if (PlayerSlots[i].IsOccupied && !PlayerSlots[i].IsBot && PlayerSlots[i].ClientId >= 0) return true;
+            return false;
+        }
+
+        /// <summary>
+        /// Listen host closes the game window: tell the guests before the server goes away,
+        /// so they see why the match ended instead of a bare timeout.
+        /// </summary>
+        private void OnApplicationQuit()
+        {
+            if (_isDedicated || _networkManager == null || !_networkManager.IsServerStarted) return;
+            _networkManager.ServerManager.Broadcast(new ServerRoomDisbandedBroadcast
+            {
+                Reason = "Host oyunu kapattı. Host aynı zamanda sunucu olduğu için maç sona erdi."
+            }, false);
         }
 
         private void HandleClientConnectionState(ClientConnectionStateArgs args)

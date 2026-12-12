@@ -1572,6 +1572,85 @@ namespace AncientTree.Board
         #endregion
 
         public List<PlayerData> GetAllPlayers() => _players;
+        /// <summary>Admin "+points" that the server confirmed (authority demo). Applied the same way on every peer.</summary>
+        public void AddScoreFromServer(int playerIndex, int amount)
+        {
+            AddScore(GetPlayer(playerIndex), amount);
+        }
+
+        /// <summary>
+        /// Late join: after the board was rebuilt from the seed, set everything that happened since
+        /// (tiles revealed, settlements, pawn positions, scores, whose turn and what phase it is).
+        /// Tiles are packed as x * 100 + y.
+        /// </summary>
+        public void ApplyNetworkSnapshot(int activePlayer, int round, int phase, int remainingMovement, int lastDiceRoll, int cartographer,
+            Vector2Int[] coords, int[] scores, int[] yields, int[] reveals,
+            int[] revealedTiles, int[] settlementTiles, int[] settlementOwner, int[] settlementLevel, int[] settlementSieged)
+        {
+            if (_mapGenerator == null) return;
+
+            if (revealedTiles != null)
+                foreach (int key in revealedTiles)
+                    _mapGenerator.GetTile(key / 100, key % 100)?.RevealTile(immediate: true);
+
+            for (int i = 0; i < _players.Count; i++)
+            {
+                var p = _players[i];
+                p.SettlementCoordinates.Clear();
+                if (scores != null && i < scores.Length) p.TotalScore = scores[i];
+                if (yields != null && i < yields.Length) p.RoundYield = yields[i];
+                if (reveals != null && i < reveals.Length) p.TilesRevealed = reveals[i];
+                if (coords != null && i < coords.Length && i < _pawns.Count)
+                {
+                    var tile = _mapGenerator.GetTile(coords[i]);
+                    if (tile != null)
+                    {
+                        Vector3 pos = tile.GetPawnStandPosition();
+                        if (coords[i] == MapGenerator.CenterCoords) pos += GetPawnCenterOffset(i, _playerCount);
+                        _pawns[i].TeleportTo(coords[i], pos);
+                        p.CurrentCoordinates = coords[i];
+                    }
+                }
+            }
+
+            if (settlementTiles != null && SettlementManager.Instance != null)
+            {
+                for (int k = 0; k < settlementTiles.Length; k++)
+                {
+                    int owner = settlementOwner[k];
+                    var tile = _mapGenerator.GetTile(settlementTiles[k] / 100, settlementTiles[k] % 100);
+                    var p = GetPlayer(owner);
+                    if (tile == null || p == null) continue;
+                    Color c = owner < PlayerColors.Length ? PlayerColors[owner] : p.PlayerColor;
+                    SettlementManager.Instance.RestoreSettlement(owner, c, tile, settlementLevel[k], settlementSieged[k]);
+                    p.SettlementCoordinates.Add(tile.GridCoords);
+                }
+            }
+
+            for (int i = 0; i < _players.Count; i++)
+            {
+                GameEvents.TriggerPlayerScoreUpdated(i, _players[i].TotalScore);
+                GameEvents.TriggerPlayerYieldUpdated(i, _players[i].RoundYield);
+            }
+
+            _cartographerIndex = cartographer;
+            _currentRound = round;
+            GameEvents.TriggerRoundChanged(_currentRound);
+
+            StartTurn(activePlayer);
+            _lastDiceRoll = lastDiceRoll;
+            _remainingMovementPoints = remainingMovement;
+            // Rolling is a short animation: a joiner who lands in it simply sees the roll's result (Moving).
+            _currentPhase = (TurnPhase)phase == TurnPhase.Rolling ? TurnPhase.Moving : (TurnPhase)phase;
+            _isActionLocked = false;
+            GameEvents.TriggerMovementPointsChanged(_remainingMovementPoints);
+            GameEvents.TriggerTurnPhaseChanged(_currentPhase);
+
+            bool myTurn = AncientTree.Network.FogfieldNetworkManager.Instance != null &&
+                          AncientTree.Network.FogfieldNetworkManager.Instance.LocalPlayerSlotIndex == activePlayer;
+            if (myTurn && _currentPhase == TurnPhase.Moving && _remainingMovementPoints > 0) HighlightReachableNeighbors();
+        }
+
         public PlayerData GetPlayer(int index) => index >= 0 && index < _players.Count ? _players[index] : null;
         public PawnController GetPawn(int index) => index >= 0 && index < _pawns.Count ? _pawns[index] : null;
     }

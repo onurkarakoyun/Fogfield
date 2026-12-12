@@ -74,6 +74,21 @@ namespace AncientTree.Board
             return true;
         }
 
+        /// <summary>
+        /// Late-join restore: puts a settlement the server already confirmed back on the board.
+        /// Skips the placement rules on purpose: the server checked them when it was built.
+        /// </summary>
+        public void RestoreSettlement(int playerIndex, Color playerColor, TileController tile, int level, int lastSiegedRound)
+        {
+            if (tile == null || tile.HasSettlement || !_playerSettlements.TryGetValue(playerIndex, out var list)) return;
+            tile.PlaceSettlement(playerIndex, playerColor);
+            tile.RestoreSettlementState(level, lastSiegedRound);
+            list.Add(tile);
+            GameEvents.TriggerSettlementBuilt(tile.GridCoords, playerIndex, tile.PointValue);
+            if (tile.SettlementLevel > 1)
+                GameEvents.TriggerBoardEvent(playerIndex, tile.GridCoords, BoardEventType.Upgrade, tile.SettlementLevel);
+        }
+
         public bool RelocateSettlement(int playerIndex, Color playerColor, TileController fromTile, TileController toTile)
         {
             if (fromTile == null || toTile == null) return false;

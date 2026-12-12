@@ -257,6 +257,59 @@ namespace AncientTree.Network
         public int ToY;
     }
 
+    /// <summary>Server tells one client that its request was refused, and why (shown on screen for the cheat demo).</summary>
+    public struct ServerActionRejectedBroadcast : IBroadcast
+    {
+        public string Reason;
+    }
+
+    /// <summary>Client asks the server for the admin "+points" action. Only a server may do it, so remote clients are refused.</summary>
+    public struct ClientAdminScoreRequestBroadcast : IBroadcast
+    {
+        public int PlayerIndex;
+        public int Amount;
+    }
+
+    /// <summary>Server applies the admin "+points" action on every peer.</summary>
+    public struct ServerAdminScoreBroadcast : IBroadcast
+    {
+        public int PlayerIndex;
+        public int Amount;
+    }
+
+    /// <summary>
+    /// Full match snapshot for a player who joins (or rejoins) while a match is running.
+    /// Tiles are packed as x * 100 + y.
+    /// </summary>
+    public struct ServerFullStateBroadcast : IBroadcast
+    {
+        public int Seed;
+        public int TargetScore;
+        public int MountainCount;
+        public int GlimmerCount;
+        public int PlayerCount;
+        public int BotMask;
+
+        public int ActivePlayer;
+        public int Round;
+        public int Phase;
+        public int RemainingMovement;
+        public int LastDiceRoll;
+        public int Cartographer;
+
+        public int[] PlayerX;
+        public int[] PlayerY;
+        public int[] PlayerScore;
+        public int[] PlayerYield;
+        public int[] PlayerReveals;
+
+        public int[] RevealedTiles;
+        public int[] SettlementTiles;
+        public int[] SettlementOwner;
+        public int[] SettlementLevel;
+        public int[] SettlementSieged;
+    }
+
     /// <summary>LAN room advertisement (UDP broadcast, JSON via JsonUtility). Not a FishNet message.</summary>
     [Serializable]
     public class LanRoomAdvert

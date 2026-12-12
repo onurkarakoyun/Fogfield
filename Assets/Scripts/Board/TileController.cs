@@ -46,6 +46,14 @@ namespace AncientTree.Board
             return true;
         }
 
+        /// <summary>Late-join restore: sets level and siege round exactly as the server reported them.</summary>
+        public void RestoreSettlementState(int level, int lastSiegedRound)
+        {
+            if (!HasSettlement) return;
+            SettlementLevel = Mathf.Clamp(level, 1, MaxSettlementLevel);
+            LastSiegedRound = lastSiegedRound;
+        }
+
         /// <summary>Siege knocks a settlement down one level (never below 1).</summary>
         public void DowngradeSettlement() { if (HasSettlement && SettlementLevel > 1) SettlementLevel--; }
 
