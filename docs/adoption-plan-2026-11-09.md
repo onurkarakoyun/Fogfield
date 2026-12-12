@@ -2,7 +2,7 @@
 
 > **Generated**: 2026-11-09
 > **Project phase**: Production (inferred: 56 C# source files under `Assets/Scripts`, no design artifacts)
-> **Engine**: Unity 6000.3.2f1 (Unity 6.3 LTS, URP 17.3)
+> **Engine**: Unity 6000.3.13f1 (Unity 6.3 LTS, URP 17.3)
 > **Template version**: v1.0+ (`project.yaml` present, v1.1 config — no v1.0 migration needed)
 > **Workflow tier**: minimal (design artifact = `design/game-brief.md`)
 

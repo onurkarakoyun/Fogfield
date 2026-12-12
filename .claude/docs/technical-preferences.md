@@ -10,7 +10,7 @@
 
 ## Engine & Language
 
-- **Engine**: Unity 6000.3.2f1 (Unity 6.3 LTS)
+- **Engine**: Unity 6000.3.13f1 (Unity 6.3 LTS)
 - **Language**: C#
 - **Rendering**: URP
 - **Physics**: PhysX
