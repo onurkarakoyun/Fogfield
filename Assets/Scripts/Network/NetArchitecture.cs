@@ -16,7 +16,7 @@ namespace AncientTree.Network
     /// </summary>
     public static class NetArchitecture
     {
-        public const ArchitectureMode Mode = ArchitectureMode.Listen;
+        public const ArchitectureMode Mode = ArchitectureMode.Dedicated;
 
         public static bool IsDedicated => Mode == ArchitectureMode.Dedicated;
         public static bool IsListen => Mode == ArchitectureMode.Listen;
