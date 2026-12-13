@@ -7,5 +7,5 @@ if not exist "%~dp0Builds\Server\FogfieldServer.exe" (
   exit /b 1
 )
 cd /d "%~dp0Builds\Server"
-FogfieldServer.exe -batchmode -nographics -server -port 7790 -logFile -
+"%~dp0Builds\Server\FogfieldServer.exe" -batchmode -nographics -server -port 7790 -logFile -
 pause
