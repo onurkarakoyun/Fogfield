@@ -1,14 +1,8 @@
-﻿using FishNet.Utility.Extension;
+﻿using FishNet.Utility;
 using GameKit.Dependencies.Utilities;
 using System;
 using System.Collections.Generic;
-using System.IO;
 using UnityEngine.SceneManagement;
-#if UNITY_6000_5_OR_NEWER
-using SceneHandle = System.UInt64;
-#else
-using SceneHandle = System.Int32;
-#endif
 
 namespace FishNet.Managing.Scened
 {
@@ -17,34 +11,30 @@ namespace FishNet.Managing.Scened
     /// </summary>
     internal static class SceneLookupDataExtensions
     {
-        [Obsolete("Use GetFullNames instead.")]
-        public static string[] GetNames(this SceneLookupData[] datas) => GetFullNames(datas);
         /// <summary>
         /// Returns Names from SceneLookupData.
         /// </summary>
         /// <param name = "datas"></param>
         /// <returns></returns>
-        public static string[] GetFullNames(this SceneLookupData[] datas)
+        public static string[] GetNames(this SceneLookupData[] datas)
         {
             string[] names = new string[datas.Length];
             for (int i = 0; i < datas.Length; i++)
-                names[i] = datas[i].FullName;
+                names[i] = datas[i].Name;
 
             return names;
         }
 
-        [Obsolete("Use GetFullNamesOnly instead.")]
-        public static string[] GetNamesOnly(this SceneLookupData[] datas) => GetFulLNamesOnly(datas);
         /// <summary>
         /// Returns Names from SceneLookupData.
         /// </summary>
         /// <param name = "datas"></param>
         /// <returns></returns>
-        public static string[] GetFulLNamesOnly(this SceneLookupData[] datas)
+        public static string[] GetNamesOnly(this SceneLookupData[] datas)
         {
             string[] names = new string[datas.Length];
             for (int i = 0; i < datas.Length; i++)
-                names[i] = datas[i].FullNameOnly;
+                names[i] = datas[i].NameOnly;
 
             return names;
         }
@@ -56,43 +46,53 @@ namespace FishNet.Managing.Scened
     public class SceneLookupData : IEquatable<SceneLookupData>
     {
         /// <summary>
-        /// Handle of the scene. If value is 0, then handle is not used.
+        /// Raw handle of the scene. If value is 0, then handle is not used.
         /// </summary>
-        public SceneHandle Handle;
-        [Obsolete("Use FullName instead.")]
-        public string Name
+        private ulong _rawHandle;
+
+        /// <summary>
+        /// Legacy 32-bit handle view.
+        /// </summary>
+        public int Handle
         {
-            get => FullName;
-            set => FullName = value;
+            get => unchecked((int)_rawHandle);
+            set => _rawHandle = unchecked((uint)value);
         }
+
         /// <summary>
-        /// Full name of the scene.
+        /// Raw scene handle value.
         /// </summary>
-        public string FullName = string.Empty;
-        [Obsolete("Use FullNameOnly instead.")]
-        public string NameOnly => FullNameOnly;
+        public ulong RawHandle
+        {
+            get => _rawHandle;
+            set => _rawHandle = value;
+        }
+
         /// <summary>
-        /// Full name of the scene without extensions.
+        /// Name of the scene.
         /// </summary>
+        public string Name = string.Empty;
+
         /// <summary>
         /// Returns the scene name without a directory path should one exist.
         /// </summary>
-        public string FullNameOnly
+        public string NameOnly
         {
             get
             {
-                if (string.IsNullOrEmpty(FullName))
+                if (string.IsNullOrEmpty(Name))
                     return string.Empty;
-                
-                string name = System.IO.Path.GetFileName(FullName);
+
+                string name = System.IO.Path.GetFileName(Name);
                 return RemoveUnityExtension(name);
             }
         }
+
         /// <summary>
         /// Returns if this data is valid for use.
         /// Being valid does not mean that the scene exist, rather that there is enough data to try and lookup a scene.
         /// </summary>
-        public bool IsValid => FullName != string.Empty || Handle != 0;
+        public bool IsValid => Name != string.Empty || RawHandle != 0;
 
         #region Const
         /// <summary>
@@ -110,18 +110,16 @@ namespace FishNet.Managing.Scened
         /// <param name = "scene">Scene to generate from.</param>
         public SceneLookupData(Scene scene)
         {
-            Handle = scene.GetRawHandle();
-
-            string fullPath = SceneUtility.GetScenePathByBuildIndex(scene.buildIndex);
-            FullName = Path.GetFileNameWithoutExtension(fullPath);
+            RawHandle = UnityCompatibility.GetSceneHandleRaw(scene);
+            Name = scene.name;
         }
 
         /// <summary>
         /// </summary>
-        /// <param name = "fullName">Scene name to generate from.</param>
-        public SceneLookupData(string fullName)
+        /// <param name = "name">Scene name to generate from.</param>
+        public SceneLookupData(string name)
         {
-            FullName = fullName;
+            Name = name;
         }
 
         /// <summary>
@@ -129,17 +127,35 @@ namespace FishNet.Managing.Scened
         /// <param name = "handle">Scene handle to generate from.</param>
         public SceneLookupData(int handle)
         {
-            Handle = Scenes.ToRawHandle(handle);
+            Handle = handle;
+        }
+
+        /// <summary>
+        /// </summary>
+        /// <param name = "handle">Raw scene handle to generate from.</param>
+        public SceneLookupData(ulong handle)
+        {
+            RawHandle = handle;
         }
 
         /// <summary>
         /// </summary>
         /// <param name = "handle">Scene handle to generate from.</param>
-        /// <param name = "fullName">Name to generate from if handle is 0.</param>
-        public SceneLookupData(int handle, string fullName)
+        /// <param name = "name">Name to generate from if handle is 0.</param>
+        public SceneLookupData(int handle, string name)
         {
-            Handle = Scenes.ToRawHandle(handle);
-            FullName = fullName;
+            Handle = handle;
+            Name = name;
+        }
+
+        /// <summary>
+        /// </summary>
+        /// <param name = "handle">Raw scene handle to generate from.</param>
+        /// <param name = "name">Name to generate from if handle is 0.</param>
+        public SceneLookupData(ulong handle, string name)
+        {
+            RawHandle = handle;
+            Name = name;
         }
 
         #region Comparers.
@@ -152,6 +168,8 @@ namespace FishNet.Managing.Scened
             /*If here both are either null or have value. */
             if (!(sldA is null))
                 return sldA.Equals(sldB);
+            else if (!(sldB is null))
+                return sldB.Equals(sldA);
 
             // Fall through indicates both are null.
             return true;
@@ -166,6 +184,8 @@ namespace FishNet.Managing.Scened
             /*If here both are either null or have value. */
             if (!(sldA is null))
                 return !sldA.Equals(sldB);
+            else if (!(sldB is null))
+                return !sldB.Equals(sldA);
 
             // Fall through indicates both are null.
             return true;
@@ -178,13 +198,13 @@ namespace FishNet.Managing.Scened
                 return false;
 
             // True if both handles are empty.
-            bool bothHandlesEmpty = Handle == 0 && sld.Handle == 0;
+            bool bothHandlesEmpty = RawHandle == 0 && sld.RawHandle == 0;
 
             // If both have handles and they match.
-            if (!bothHandlesEmpty && sld.Handle == Handle)
+            if (!bothHandlesEmpty && sld.RawHandle == RawHandle)
                 return true;
             // If neither have handles and name matches.
-            if (bothHandlesEmpty && sld.FullName == FullName)
+            else if (bothHandlesEmpty && sld.Name == Name)
                 return true;
 
             // Fall through.
@@ -194,8 +214,8 @@ namespace FishNet.Managing.Scened
         public override int GetHashCode()
         {
             int hashCode = 2053068273;
-            hashCode = hashCode * -1521134295 + Handle.GetHashCode();
-            hashCode = hashCode * -1521134295 + EqualityComparer<string>.Default.GetHashCode(FullName);
+            hashCode = hashCode * -1521134295 + RawHandle.GetHashCode();
+            hashCode = hashCode * -1521134295 + EqualityComparer<string>.Default.GetHashCode(Name);
             return hashCode;
         }
 
@@ -206,7 +226,7 @@ namespace FishNet.Managing.Scened
 
         public override string ToString()
         {
-            return $"Name {FullName}, Handle {Handle}";
+            return $"Name {Name}, Handle {RawHandle}";
             // return base.ToString();
         }
         #endregion
@@ -234,6 +254,13 @@ namespace FishNet.Managing.Scened
         public static SceneLookupData CreateData(int handle) => new(handle);
 
         /// <summary>
+        /// Returns a new SceneLookupData.
+        /// </summary>
+        /// <param name = "scene">Raw scene handle to create from.</param>
+        /// <returns></returns>
+        public static SceneLookupData CreateData(ulong handle) => new(handle);
+
+        /// <summary>
         /// Returns a SceneLookupData collection.
         /// </summary>
         /// <param name = "scenes">Scenes to create from.</param>
@@ -253,6 +280,13 @@ namespace FishNet.Managing.Scened
         /// <param name = "handles">Scene handles to create from.</param>
         /// <returns></returns>
         public static SceneLookupData[] CreateData(List<int> handles) => CreateData(handles.ToArray());
+
+        /// <summary>
+        /// Returns a SceneLookupData collection.
+        /// </summary>
+        /// <param name = "handles">Raw scene handles to create from.</param>
+        /// <returns></returns>
+        public static SceneLookupData[] CreateData(List<ulong> handles) => CreateData(handles.ToArray());
 
         /// <summary>
         /// Returns a SceneLookupData collection.
@@ -315,13 +349,13 @@ namespace FishNet.Managing.Scened
                     // Scene name or handle is set, make sure it's not duplicated in datas.
                     for (int i = 0; i < result.Count; i++)
                     {
-                        bool nameMatches = result[i].FullName == item.FullName;
-                        bool handleMatches = result[i].Handle == item.Handle;
+                        bool nameMatches = result[i].Name == item.Name;
+                        bool handleMatches = result[i].RawHandle == item.RawHandle;
                         // Handle is the same (could be 0 handle).
                         if (handleMatches)
                         {
                             // If handle matches and not default then the same scene was added multiple times.
-                            if (item.Handle != 0)
+                            if (item.RawHandle != 0)
                                 failingIndex = i;
                         }
                         // Name is the same.
@@ -384,6 +418,32 @@ namespace FishNet.Managing.Scened
 
             return result.ToArray();
         }
+
+        /// <summary>
+        /// Returns a SceneLookupData collection.
+        /// </summary>
+        /// <param name = "handles">Raw scene handles to create from.</param>
+        /// <returns></returns>
+        public static SceneLookupData[] CreateData(ulong[] handles)
+        {
+            bool invalidFound = false;
+            List<SceneLookupData> result = new();
+            foreach (ulong item in handles)
+            {
+                if (item == 0)
+                {
+                    invalidFound = true;
+                    continue;
+                }
+
+                result.Add(CreateData(item));
+            }
+
+            if (invalidFound)
+                NetworkManagerExtensions.LogWarning(INVALID_SCENE);
+
+            return result.ToArray();
+        }
         #endregion
 
         /// <summary>
@@ -409,7 +469,7 @@ namespace FishNet.Managing.Scened
         {
             foundByHandle = false;
 
-            if (Handle == 0 && string.IsNullOrEmpty(FullNameOnly))
+            if (RawHandle == 0 && string.IsNullOrEmpty(NameOnly))
             {
                 NetworkManagerExtensions.LogWarning("Scene handle and name is unset; scene cannot be returned.");
                 return default;
@@ -417,19 +477,35 @@ namespace FishNet.Managing.Scened
 
             Scene result = default;
 
-            // Lookup my handle.
-            if (Handle != 0)
+            // Lookup by handle first.
+            if (RawHandle != 0)
             {
-                result = SceneManager.GetScene(Handle);
-                if (result.GetRawHandle() != 0)
+                result = GetSceneByRawHandle(RawHandle);
+                if (UnityCompatibility.HasValidSceneHandle(result))
                     foundByHandle = true;
             }
 
             // If couldnt find handle try by string.
             if (!foundByHandle)
-                result = SceneManager.GetScene(FullNameOnly, null, warnIfDuplicates);
+                result = SceneManager.GetScene(NameOnly, null, warnIfDuplicates);
 
             return result;
+        }
+
+        /// <summary>
+        /// Returns a currently loaded scene by raw scene handle.
+        /// </summary>
+        private static Scene GetSceneByRawHandle(ulong rawHandle)
+        {
+            int count = UnityEngine.SceneManagement.SceneManager.sceneCount;
+            for (int i = 0; i < count; i++)
+            {
+                Scene scene = UnityEngine.SceneManagement.SceneManager.GetSceneAt(i);
+                if (scene.IsValid() && UnityCompatibility.GetSceneHandleRaw(scene) == rawHandle)
+                    return scene;
+            }
+
+            return default;
         }
     }
 }

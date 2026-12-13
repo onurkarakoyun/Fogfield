@@ -1,4 +1,4 @@
-﻿using FishNet.Utility.Extension;
+﻿using FishNet.Utility;
 using System.Collections.Generic;
 using UnityEngine.SceneManagement;
 
@@ -8,12 +8,12 @@ namespace FishNet.Serializing.Helping
     {
         public override bool Equals(Scene a, Scene b)
         {
-            return a.GetRawHandle() == b.GetRawHandle();
+            return UnityCompatibility.GetSceneHandleRaw(a) == UnityCompatibility.GetSceneHandleRaw(b);
         }
 
         public override int GetHashCode(Scene obj)
         {
-            return obj.GetRawHandle().GetHashCode();
+            return UnityCompatibility.GetSceneHandleRaw(obj).GetHashCode();
         }
     }
 }

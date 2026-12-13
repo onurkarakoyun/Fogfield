@@ -295,37 +295,23 @@ namespace FishNet.Managing.Transporting
             if (!_networkManager.ServerManager.IsAnyServerStarted())
             {
                 _dirtyToClients.Clear();
-                _disconnectingClients.Clear();
-
                 return;
             }
 
             // Only one server is stopped, remove connections for that server.
             int index = obj.TransportIndex;
 
-            //Remove any disconnecting clients for the stopped transport.
-            for (int i = 0; i < _disconnectingClients.Count; i++)
+            List<NetworkConnection> clientsForIndex = CollectionCaches<NetworkConnection>.RetrieveList();
+            foreach (NetworkConnection conn in _dirtyToClients)
             {
-                DisconnectingClient dc = _disconnectingClients[i];
-
-                if (dc.Connection == null || dc.Connection.TransportIndex == index)
-                {
-                    _disconnectingClients.RemoveAt(i);
-                    i--;
-                }
+                if (conn.TransportIndex == index)
+                    clientsForIndex.Add(conn);
             }
 
-            //Remove any dirty connection indicators for the transport.
-            for (int i = 0; i < _dirtyToClients.Count; i++)
-            {
-                NetworkConnection connection = _dirtyToClients[i];
+            foreach (NetworkConnection conn in clientsForIndex)
+                _dirtyToClients.Remove(conn);
 
-                if (connection == null || connection.TransportIndex == index)
-                {
-                    _dirtyToClients.RemoveAt(i);
-                    i--;
-                }
-            }
+            CollectionCaches<NetworkConnection>.Store(clientsForIndex);
         }
 
         /// <summary>
@@ -421,7 +407,7 @@ namespace FishNet.Managing.Transporting
         public int GetLowestMTU(byte channel)
         {
             SetLowestMTUs();
-
+            
             return GetMTUWithReserve(_lowestMtus[channel]);
         }
 
@@ -624,7 +610,7 @@ namespace FishNet.Managing.Transporting
                 int chunkSize = Mathf.Min(segment.Count - startPosition, maximumSegmentLength);
                 ArraySegment<byte> splitSegment = new(segment.Array, segment.Offset + startPosition, chunkSize);
                 splitWriter.WriteArraySegment(splitSegment);
-
+                
                 // If connection is specified then it's going to a client.
                 if (conn != null)
                     conn.SendToClient(channelId, splitWriter.GetArraySegment());

@@ -619,9 +619,8 @@ namespace LiteNetLib
             if (!IsRunning)
                 return false;
 
-            int packetSize;
             NetPacket packet;
-            
+            int packetSize;
             if (_extraPacketLayer != null)
             {
                 int headerSize = NetPacket.GetHeaderSize(PacketProperty.Broadcast);
