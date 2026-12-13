@@ -584,6 +584,8 @@ namespace AncientTree.Network
         public void CheckCountdownTrigger()
         {
             if (!IsHost) return;
+            // BUGFIX: a player who drops mid-match leaves a ready bot seat behind; that must not start a second match.
+            if (IsMatchActive) return;
 
             int occupied = 0;
             int ready = 0;
