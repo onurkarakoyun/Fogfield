@@ -5,7 +5,7 @@ using UnityEngine;
 namespace AncientTree.Network
 {
     /// <summary>
-    /// Optional launch arguments for quick tests: <c>-join 192.168.1.20:7777</c> joins a server,
+    /// Optional launch arguments for quick tests: <c>-join 192.168.1.20:7790</c> joins a server,
     /// <c>-host</c> starts a listen host (listen version only), <c>-name Ayse</c> sets the player name.
     /// Without arguments the game starts normally at the menu.
     /// </summary>

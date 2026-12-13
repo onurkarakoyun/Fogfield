@@ -27,7 +27,6 @@ namespace AncientTree.Network
 
         [Header("Network Config")]
         [SerializeField] private string _defaultHostAddress = "127.0.0.1";
-        [SerializeField] private ushort _defaultPort = 7777;  // Tugboat transport port (discovery: 7770)
 
         // Current Room State
         public RoomInfo CurrentRoom { get; private set; }
@@ -339,7 +338,7 @@ namespace AncientTree.Network
             if (NetArchitecture.IsDedicated)
             {
                 // This version has no host: the game runs on a separate server program.
-                OnConnectionFailed?.Invoke("Bu sürümde host yok. Dedicated server'a IP:port ile bağlanın (ör. 192.168.1.20:7777).");
+                OnConnectionFailed?.Invoke("Bu sürümde host yok. Dedicated server'a IP:port ile bağlanın (ör. 192.168.1.20:7790).");
                 return false;
             }
             if (_networkManager == null) _networkManager = InstanceFinder.NetworkManager;
@@ -349,7 +348,7 @@ namespace AncientTree.Network
                 return false;
             }
 
-            if (port == 0) port = _defaultPort;
+            if (port == 0) port = NetArchitecture.DefaultPort;
 
             // Configure Tugboat as server (listen on all interfaces) and local client
             ConfigureTugboat("127.0.0.1", port, asServer: true);
@@ -445,7 +444,7 @@ namespace AncientTree.Network
             if (code.Contains(".") || code.Contains(":") || code.Equals("LOCALHOST", StringComparison.OrdinalIgnoreCase))
             {
                 string ip = code.Equals("LOCALHOST", StringComparison.OrdinalIgnoreCase) ? "127.0.0.1" : code;
-                ushort port = _defaultPort;
+                ushort port = NetArchitecture.DefaultPort;
                 if (ip.Contains(":"))
                 {
                     var parts = ip.Split(':');
@@ -471,7 +470,7 @@ namespace AncientTree.Network
             }
 
             if (string.IsNullOrEmpty(address)) address = _defaultHostAddress;
-            if (port == 0) port = _defaultPort;
+            if (port == 0) port = NetArchitecture.DefaultPort;
 
             _pendingRoomCode = !string.IsNullOrEmpty(roomCode) ? roomCode : "ONLINE";
             _pendingPassword = password ?? "";
@@ -1386,7 +1385,9 @@ namespace AncientTree.Network
                         ResetSlots();
                         if (wasInMatch) ExitMatchToLobby();
                         OnLeftLobby?.Invoke();
-                        if (wasInMatch) OnConnectionFailed?.Invoke("Oyun sunucusuyla bağlantı koptu.");
+                        if (wasInMatch) OnConnectionFailed?.Invoke(NetArchitecture.IsListen
+                            ? "Host ile bağlantı koptu. Host aynı zamanda sunucu olduğu için maç bitti; ana menüye dönülüyor."
+                            : "Dedicated server ile bağlantı koptu. Maç sunucuda; tekrar bağlanırsan koltuğuna dönersin.");
                         else OnConnectionFailed?.Invoke("Sunucuya bağlanılamadı veya bağlantı kesildi.\nKurucunun IP adresini ve güvenlik duvarını kontrol edin.");
                     }
                 }

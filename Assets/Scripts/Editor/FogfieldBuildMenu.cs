@@ -34,8 +34,8 @@ namespace AncientTree.EditorTools
             if (!Build(exe, new[] { "FOGFIELD_SERVER" })) return;
             File.WriteAllText("Builds/Server/StartServer.bat",
                 "@echo off\r\n" +
-                "rem Fogfield dedicated server. Players join with this PC's IP address and port 7777.\r\n" +
-                "FogfieldServer.exe -batchmode -nographics -server -port 7777 -logFile -\r\n" +
+                "rem Fogfield dedicated server. Players join with this PC's IP address and port 7790.\r\n" +
+                "FogfieldServer.exe -batchmode -nographics -server -port 7790 -logFile -\r\n" +
                 "pause\r\n");
             Debug.Log("[Build] Server ready: Builds/Server/StartServer.bat");
         }
