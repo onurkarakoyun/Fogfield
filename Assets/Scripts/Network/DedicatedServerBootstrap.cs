@@ -7,7 +7,7 @@ namespace AncientTree.Network
     /// <summary>
     /// Starts the game as a dedicated server when the program is launched with <c>-server</c>
     /// (or headless with <c>-batchmode</c>). Only in the Dedicated version of the project.
-    /// Optional arguments: <c>-port 7777</c>, <c>-target 30</c> (score needed to win).
+    /// Optional arguments: <c>-port 7790</c>, <c>-target 30</c> (score needed to win).
     /// </summary>
     public class DedicatedServerBootstrap : MonoBehaviour
     {

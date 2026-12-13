@@ -22,7 +22,7 @@ namespace AncientTree.Network
         public static bool IsListen => Mode == ArchitectureMode.Listen;
 
         /// <summary>Default port of the game server (Tugboat / UDP).</summary>
-        public const ushort DefaultPort = 7777;
+        public const ushort DefaultPort = 7790; // 7777 is often taken on Windows (it failed to bind on the dev PC)
 
         /// <summary>Players needed to start a match on the dedicated server.</summary>
         public const int DedicatedPlayers = 2;
