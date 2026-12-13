@@ -62,7 +62,8 @@ namespace AncientTree.EditorTools
                 target = BuildTarget.StandaloneWindows64,
                 targetGroup = BuildTargetGroup.Standalone,
                 extraScriptingDefines = defines,
-                options = BuildOptions.None
+                // FishNet 4.7.2 runs the LatencySimulator (F10 test) only in the Editor or a Development build.
+                options = BuildOptions.Development
             };
             BuildReport report = BuildPipeline.BuildPlayer(options);
             bool ok = report.summary.result == BuildResult.Succeeded;
