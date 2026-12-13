@@ -20,7 +20,7 @@
 ## Versions
 
 - Unity 6000.3.13f1
-- FishNet 4.7.3 [the course project uses 4.7.2 — see the note below]
+- FishNet 4.7.2 (same as the course)
 
 ## Part A — Dedicated server
 
@@ -58,7 +58,3 @@ See `docs/final/PartC-PeerToPeer.md` (paste the page here).
   draft the README, this report and Part C. I reviewed, ran and tested everything.
 - [add any other tool you used, e.g. ChatGPT, Copilot]
 
-## Note on the FishNet version
-
-[Either: "We use FishNet 4.7.3, one patch version above the course's 4.7.2; the API we use is the same."
-Or, if you downgrade: "FishNet 4.7.2, same as the course."]

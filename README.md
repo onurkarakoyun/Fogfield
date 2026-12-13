@@ -6,7 +6,7 @@ Players roll a die (1–4), move their pawn, reveal tiles, build settlements and
 | | |
 |---|---|
 | Unity | **6000.3.13f1** (Unity 6.3 LTS) |
-| FishNet | **4.7.3** (in `Assets/Plugins/FishNet`) |
+| FishNet | **4.7.2** (in `Assets/Plugins/FishNet`, same files as the course project) |
 | Transport | Tugboat (UDP), default port **7790** |
 | Scene | `Assets/Scenes/SampleScene.unity` |
 
